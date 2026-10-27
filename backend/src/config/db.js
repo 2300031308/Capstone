@@ -20,11 +20,17 @@ if (!fs.existsSync(dataDir)) {
     fs.mkdirSync(dataDir, { recursive: true });
 }
 
-const dbPath = path.join(dataDir, 'users.db');
+const defaultDbPath = path.join(dataDir, 'users.db');
+const dbPath = process.env.SQLITE_DB_PATH || defaultDbPath;
 const db = new Database(dbPath);
 
-// Enable WAL mode for better concurrency
-db.pragma('journal_mode = WAL');
+// Expose resolved database path on the database instance for auditing
+db.dbPath = dbPath;
+
+// Enable WAL mode for better concurrency (file-backed databases only)
+if (dbPath !== ':memory:') {
+    db.pragma('journal_mode = WAL');
+}
 
 // Initialize users table
 db.exec(`
@@ -46,7 +52,10 @@ db.exec(`
  * Allows instant testing for university review and demo evaluations.
  */
 function seedDefaultUsers() {
-    console.log('Ensuring verified enterprise user accounts in SQLite...');
+    const isIsolatedTest = dbPath === ':memory:' || process.env.NODE_ENV === 'test';
+    if (!isIsolatedTest) {
+        console.log('Ensuring verified enterprise user accounts in SQLite...');
+    }
     const defaultPassword = 'Password@123';
     const passwordHash = bcrypt.hashSync(defaultPassword, 10);
     const now = new Date().toISOString();
@@ -91,19 +100,31 @@ function seedDefaultUsers() {
         },
     ];
 
-    const insertOrReplace = db.prepare(`
-        INSERT OR REPLACE INTO users (id, name, email, password_hash, organization, role, msp_id, status, created_at)
+    const findExisting = db.prepare('SELECT id FROM users WHERE email = ? OR id = ?');
+    const insertUser = db.prepare(`
+        INSERT INTO users (id, name, email, password_hash, organization, role, msp_id, status, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?)
     `);
 
-    const updateMany = db.transaction((users) => {
+    let seededCount = 0;
+    const seedMany = db.transaction((users) => {
         for (const u of users) {
-            insertOrReplace.run(u.id, u.name, u.email, passwordHash, u.organization, u.role, u.mspId, now);
+            const existing = findExisting.get(u.email, u.id);
+            if (!existing) {
+                insertUser.run(u.id, u.name, u.email, passwordHash, u.organization, u.role, u.mspId, now);
+                seededCount++;
+            }
         }
     });
 
-    updateMany(defaultAccounts);
-    console.log(`Configured ${defaultAccounts.length} enterprise accounts with verified Fabric MSPs.`);
+    seedMany(defaultAccounts);
+    if (!isIsolatedTest) {
+        if (seededCount > 0) {
+            console.log(`Seeded ${seededCount} new enterprise accounts in SQLite.`);
+        } else {
+            console.log('Enterprise user accounts verified in SQLite (existing accounts and credentials preserved).');
+        }
+    }
 }
 
 seedDefaultUsers();

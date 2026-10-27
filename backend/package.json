@@ -7,6 +7,7 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "test": "node test/verifyAuthenticityTest.js",
+    "test:unit": "node --test test/unit/*.test.js",
     "test:ledger": "node test/ledgerVerificationTest.js",
     "test:custody": "node test/ownershipTransferTest.js",
     "test:api": "node test/transferHttpApiTest.js",
@@ -21,7 +22,12 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "express-rate-limit": "^8.7.1",
     "express-validator": "^7.2.1",
+    "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3"
+  },
+  "devDependencies": {
+    "supertest": "^7.3.1"
   }
 }
