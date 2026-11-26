@@ -1653,6 +1653,273 @@ code, pre, .mono {
 }
 
 /* =========================================================
+   Split-Screen Enterprise Registration Portal
+   ========================================================= */
+
+.register-split-wrapper {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  background: var(--bg-page);
+  padding: 32px 20px;
+}
+
+.register-split-card {
+  max-width: 1040px;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 410px 1fr;
+  background: #ffffff;
+  border-radius: 16px;
+  border: 1px solid var(--border-color);
+  overflow: hidden;
+  box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.08), 0 8px 12px -6px rgba(0, 0, 0, 0.04);
+}
+
+.register-brand-panel {
+  background: linear-gradient(155deg, #090e1f 0%, #0f172a 100%);
+  padding: 40px 32px;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-right: 1px solid #1e293b;
+}
+
+.register-brand-panel .brand-tagline {
+  font-size: 0.84rem;
+  color: #94a3b8;
+  margin-top: 6px;
+  margin-bottom: 24px;
+  line-height: 1.45;
+}
+
+.role-showcase-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 28px;
+}
+
+.role-showcase-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  transition: background 0.15s ease;
+}
+
+.role-showcase-item:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.role-showcase-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(30, 64, 175, 0.35);
+  flex-shrink: 0;
+}
+
+.role-showcase-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #f1f5f9;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.role-showcase-desc {
+  font-size: 0.74rem;
+  color: #94a3b8;
+  margin-top: 2px;
+  line-height: 1.35;
+}
+
+.register-trust-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+
+.register-trust-pill {
+  font-size: 0.7rem;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+  font-weight: 500;
+}
+
+.register-guest-box {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: rgba(30, 64, 175, 0.18);
+  border: 1px solid rgba(30, 64, 175, 0.4);
+  font-size: 0.78rem;
+  color: #bfdbfe;
+}
+
+.register-guest-box a {
+  color: #60a5fa;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.register-guest-box a:hover {
+  text-decoration: underline;
+}
+
+.register-form-panel {
+  padding: 40px 38px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+}
+
+.account-type-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.account-type-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border-color);
+  background: #ffffff;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: left;
+}
+
+.account-type-btn:hover {
+  border-color: #cbd5e1;
+  background: #f8fafc;
+}
+
+.account-type-btn.active {
+  border-color: var(--primary);
+  background: var(--primary-light);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+.type-btn-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.account-type-btn.active .type-btn-header {
+  color: var(--primary);
+}
+
+.type-btn-desc {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+  line-height: 1.35;
+}
+
+.account-type-hint-box {
+  padding: 10px 12px;
+  border-radius: 8px;
+  margin-bottom: 18px;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.hint-enterprise {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+}
+
+.hint-consumer {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+}
+
+.password-meter-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+}
+
+.password-meter-bar {
+  flex: 1;
+  height: 4px;
+  background: #e2e8f0;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.password-meter-fill {
+  height: 100%;
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.password-match-badge {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  margin-top: 5px;
+}
+
+.access-code-input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+@media (max-width: 960px) {
+  .register-split-card {
+    grid-template-columns: 1fr;
+    max-width: 540px;
+  }
+  .register-brand-panel {
+    padding: 28px 24px;
+    border-right: none;
+    border-bottom: 1px solid #1e293b;
+  }
+  .register-form-panel {
+    padding: 30px 24px;
+  }
+}
+
+@media (max-width: 520px) {
+  .account-type-toggle {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* =========================================================
    Responsive Breakpoints
    ========================================================= */
 

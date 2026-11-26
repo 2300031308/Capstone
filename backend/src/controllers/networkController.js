@@ -6,11 +6,29 @@
 
 'use strict';
 
+const jwt = require('jsonwebtoken');
 const fabricService = require('../services/fabricService');
 const fabricConfig = require('../config/fabric');
 
 // In-memory activity log for blockchain transactions committed during runtime
 const transactionActivities = [];
+
+/**
+ * Safely inspect authorization header for authenticated enterprise operator claims
+ * without rejecting unauthenticated public requests.
+ */
+function extractAuthenticatedUser(req) {
+    try {
+        const authHeader = req.headers['authorization'];
+        const token = authHeader && authHeader.split(' ')[1];
+        if (!token) return null;
+        const secret = process.env.JWT_SECRET;
+        if (!secret) return null;
+        return jwt.verify(token, secret);
+    } catch {
+        return null;
+    }
+}
 
 /**
  * Record a blockchain activity event.
@@ -30,44 +48,58 @@ function logTransactionActivity(activity) {
 /**
  * Get live Fabric network status.
  * Evaluates connection to peers and returns current ledger state summary.
+ * Public unauthenticated callers receive high-level status with internal topology redacted.
  * GET /api/network/status
  */
 async function getNetworkStatus(req, res) {
+    const isEnterprise = !!extractAuthenticatedUser(req);
+
     try {
         const startTime = Date.now();
         // Ping the ledger by fetching product records
         const products = await fabricService.evaluateTransaction('getAllProducts');
         const latency = Date.now() - startTime;
 
+        const networkData = {
+            status: 'ONLINE',
+            connected: true,
+            latencyMs: latency,
+            channel: fabricConfig.channelName,
+            chaincode: fabricConfig.chaincodeName,
+            productCount: Array.isArray(products) ? products.length : 0,
+            lastSynchronized: new Date().toISOString(),
+        };
+
+        // Redaction: peer hostnames, ports, CouchDB, and MSP identity are restricted to authenticated enterprise operators
+        if (isEnterprise) {
+            networkData.mspId = fabricConfig.mspId;
+            networkData.peerEndpoint = fabricConfig.peerEndpoint;
+            networkData.peerHostAlias = fabricConfig.peerHostAlias;
+            networkData.stateDatabase = 'CouchDB';
+        }
+
         res.json({
             success: true,
-            data: {
-                status: 'ONLINE',
-                connected: true,
-                latencyMs: latency,
-                channel: fabricConfig.channelName,
-                chaincode: fabricConfig.chaincodeName,
-                mspId: fabricConfig.mspId,
-                peerEndpoint: fabricConfig.peerEndpoint,
-                peerHostAlias: fabricConfig.peerHostAlias,
-                stateDatabase: 'CouchDB',
-                productCount: Array.isArray(products) ? products.length : 0,
-                lastSynchronized: new Date().toISOString(),
-            },
+            data: networkData,
         });
     } catch (error) {
         console.error('Fabric network health check failed:', error.message);
+        const offlineData = {
+            status: 'OFFLINE',
+            connected: false,
+            channel: fabricConfig.channelName,
+            chaincode: fabricConfig.chaincodeName,
+            error: 'Unable to reach Hyperledger Fabric peer or channel',
+            lastSynchronized: new Date().toISOString(),
+        };
+
+        if (isEnterprise) {
+            offlineData.peerEndpoint = fabricConfig.peerEndpoint;
+        }
+
         res.json({
             success: false,
-            data: {
-                status: 'OFFLINE',
-                connected: false,
-                channel: fabricConfig.channelName,
-                chaincode: fabricConfig.chaincodeName,
-                peerEndpoint: fabricConfig.peerEndpoint,
-                error: 'Unable to reach Hyperledger Fabric peer or channel',
-                lastSynchronized: new Date().toISOString(),
-            },
+            data: offlineData,
         });
     }
 }

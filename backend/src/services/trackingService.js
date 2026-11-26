@@ -15,6 +15,7 @@
 
 const fabricService = require('./fabricService');
 const cryptoService = require('./cryptoService');
+const anomalyService = require('./anomalyService');
 
 /**
  * Convert Fabric protobuf timestamp to standard ISO string and human-readable local format.
@@ -308,7 +309,10 @@ async function getProductTracking(productId, options = {}) {
     const lastUpdated = latestEvent?.timestamp || product.updatedAt || new Date().toISOString();
     const lastUpdatedFormatted = latestEvent?.formattedTime || new Date(lastUpdated).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'medium' });
 
-    // 6. Assemble Structured Response
+    // 6. Compute Product Journey Anomaly & Explainable Trust Analysis
+    const trustAnalysis = anomalyService.evaluateProductJourney(product, events, verification, options);
+
+    // 7. Assemble Structured Response
     const trackingData = {
         productId: product.productId,
         productName: product.productName,
@@ -332,11 +336,12 @@ async function getProductTracking(productId, options = {}) {
             productHash: verification.productHash || verification.storedHash || product.productHash || null,
             message: verification.message,
         },
+        trustAnalysis,
         progress,
         events,
     };
 
-    // 7. Apply Security Sanitization if requested
+    // 8. Apply Security Sanitization if requested
     if (sanitize) {
         delete trackingData.authenticity.signatureValue;
         delete trackingData.authenticity.privateKey;

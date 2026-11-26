@@ -13,13 +13,46 @@ const db = require('../config/db');
 const { JWT_SECRET } = require('../middleware/auth');
 
 // Server-side Organization Access Codes mapping
+// Configurable via ORG_ACCESS_CODES_JSON environment variable.
 // Strictly defines role, organization, and Fabric MSP identity from valid codes.
 // Codes are never exposed to the client.
-const ORG_ACCESS_CODES = {
+const DEFAULT_ORG_ACCESS_CODES = {
     'APEX-MFG-ORG': { role: 'manufacturer', organization: 'ManufacturerOrg', mspId: 'Org1MSP' },
     'SWIFT-DIST-ORG': { role: 'distributor', organization: 'DistributorOrg', mspId: 'Org2MSP' },
     'METRO-RTL-ORG': { role: 'retailer', organization: 'RetailerOrg', mspId: 'Org2MSP' },
 };
+
+function getOrgAccessCodes() {
+    const isProd = process.env.NODE_ENV === 'production';
+    const rawJson = process.env.ORG_ACCESS_CODES_JSON;
+
+    if (rawJson !== undefined && rawJson !== null && (typeof rawJson !== 'string' || rawJson.trim() !== '')) {
+        try {
+            const parsed = typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson;
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && Object.keys(parsed).length > 0) {
+                const hasValidEntry = Object.values(parsed).some(
+                    v => v && typeof v === 'object' && typeof v.role === 'string'
+                );
+                if (hasValidEntry) {
+                    return { valid: true, codes: parsed };
+                }
+            }
+            if (isProd) {
+                return { valid: false, codes: null, error: 'ORG_ACCESS_CODES_JSON is empty or does not contain valid organization mapping entries.' };
+            }
+            console.warn('[Security Warning] ORG_ACCESS_CODES_JSON is empty or invalid. Using default development mappings.');
+        } catch (err) {
+            if (isProd) {
+                return { valid: false, codes: null, error: 'ORG_ACCESS_CODES_JSON contains malformed JSON syntax.' };
+            }
+            console.warn('[Security Warning] Failed to parse ORG_ACCESS_CODES_JSON from environment. Using default development mappings.');
+        }
+    } else if (isProd) {
+        return { valid: false, codes: null, error: 'ORG_ACCESS_CODES_JSON is mandatory in production environment.' };
+    }
+
+    return { valid: true, codes: DEFAULT_ORG_ACCESS_CODES };
+}
 
 /**
  * Register a new user account.
@@ -72,7 +105,15 @@ async function register(req, res, next) {
         let assignedMspId = 'Org1MSP';
 
         if (rawCode) {
-            const orgMapping = ORG_ACCESS_CODES[rawCode];
+            const accessConfig = getOrgAccessCodes();
+            if (!accessConfig.valid) {
+                console.error(`[Configuration Error] Enterprise registration rejected: ${accessConfig.error}`);
+                return res.status(500).json({
+                    success: false,
+                    error: 'Enterprise registration is temporarily unavailable due to server configuration. Please contact administrator.',
+                });
+            }
+            const orgMapping = accessConfig.codes[rawCode];
             if (!orgMapping) {
                 return res.status(403).json({
                     success: false,
@@ -153,10 +194,12 @@ async function login(req, res, next) {
 
         // 1. Fetch user from database
         const user = db.prepare('SELECT * FROM users WHERE email = ?').get(normalizedEmail);
+        const INVALID_CREDENTIALS_MSG = 'Invalid credentials. Please verify your email and password.';
+
         if (!user) {
             return res.status(401).json({
                 success: false,
-                error: 'Invalid credentials. User not found with this email.',
+                error: INVALID_CREDENTIALS_MSG,
             });
         }
 
@@ -172,7 +215,7 @@ async function login(req, res, next) {
         if (!isMatch) {
             return res.status(401).json({
                 success: false,
-                error: 'Invalid credentials. Password does not match.',
+                error: INVALID_CREDENTIALS_MSG,
             });
         }
 
@@ -219,4 +262,6 @@ module.exports = {
     register,
     login,
     getMe,
+    getOrgAccessCodes,
+    DEFAULT_ORG_ACCESS_CODES,
 };

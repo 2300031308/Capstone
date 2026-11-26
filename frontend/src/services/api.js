@@ -43,6 +43,30 @@ api.interceptors.response.use(
       window.location.href = '/login?expired=true';
     }
 
+    if (error.response?.status === 429) {
+      const rawRetryAfter =
+        error.response.headers &&
+        (error.response.headers['retry-after'] || error.response.headers['Retry-After']);
+
+      let retryAfterSeconds = null;
+      if (rawRetryAfter !== undefined && rawRetryAfter !== null) {
+        const parsed = Number(rawRetryAfter);
+        if (Number.isFinite(parsed) && parsed > 0) {
+          retryAfterSeconds = Math.round(parsed);
+        }
+      }
+
+      const message =
+        error.response?.data?.error ||
+        error.response?.data?.message ||
+        'Too many requests. Please slow down and try again later.';
+
+      const rateLimitError = new Error(message);
+      rateLimitError.status = 429;
+      rateLimitError.retryAfter = retryAfterSeconds;
+      return Promise.reject(rateLimitError);
+    }
+
     const message =
       error.response?.data?.error ||
       error.response?.data?.message ||

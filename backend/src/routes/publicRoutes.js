@@ -13,14 +13,15 @@
 const express = require('express');
 const router = express.Router();
 const publicController = require('../controllers/publicController');
+const { publicApiLimiter } = require('../middleware/rateLimiter');
 
 // Public Product Verification
-router.get('/products/:productId/verify', publicController.verifyProductPublic);
+router.get('/products/:productId/verify', publicApiLimiter, publicController.verifyProductPublic);
 
 // Public Blockchain Provenance History
-router.get('/products/:productId/history', publicController.getProductHistoryPublic);
+router.get('/products/:productId/history', publicApiLimiter, publicController.getProductHistoryPublic);
 
 // Public Product Tracking & Journey
-router.get('/products/:productId/tracking', publicController.getProductTrackingPublic);
+router.get('/products/:productId/tracking', publicApiLimiter, publicController.getProductTrackingPublic);
 
 module.exports = router;

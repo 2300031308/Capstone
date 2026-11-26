@@ -61,7 +61,15 @@ export default function PublicVerify() {
       }
     } catch (err) {
       console.warn('[PublicVerify] Verification error:', err.message);
-      setError(err.message || `No immutable record found for ID: "${cleanId}"`);
+      if (err.status === 429) {
+        setError({
+          status: 429,
+          message: err.message,
+          retryAfter: err.retryAfter,
+        });
+      } else {
+        setError(err.message || `No immutable record found for ID: "${cleanId}"`);
+      }
     } finally {
       setLoading(false);
     }
@@ -254,15 +262,30 @@ export default function PublicVerify() {
           </div>
         )}
 
-        {/* Error Notice */}
+        {/* Error / Rate Limit Notice */}
         {error && !loading && (
-          <div className="alert alert-error" style={{ marginBottom: '24px' }}>
-            <AlertTriangle size={20} />
-            <div className="alert-content">
-              <strong>Verification Result: Asset Not Found</strong>
-              <p style={{ margin: '4px 0 0', fontSize: '0.9rem' }}>{error}</p>
+          typeof error === 'object' && error.status === 429 ? (
+            <div className="alert alert-warning" style={{ marginBottom: '24px', borderLeft: '4px solid #f59e0b' }}>
+              <Clock size={20} color="#f59e0b" style={{ flexShrink: 0 }} />
+              <div className="alert-content">
+                <strong>Public Query Rate Limit Exceeded</strong>
+                <p style={{ margin: '4px 0 0', fontSize: '0.9rem' }}>{error.message}</p>
+                {error.retryAfter ? (
+                  <span style={{ display: 'block', marginTop: '6px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                    Cooldown active: please retry in approximately {Math.ceil(error.retryAfter / 60) > 1 ? `${Math.ceil(error.retryAfter / 60)} minutes` : `${error.retryAfter} seconds`}.
+                  </span>
+                ) : null}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="alert alert-error" style={{ marginBottom: '24px' }}>
+              <AlertTriangle size={20} />
+              <div className="alert-content">
+                <strong>Verification Notice</strong>
+                <p style={{ margin: '4px 0 0', fontSize: '0.9rem' }}>{typeof error === 'object' ? error.message : error}</p>
+              </div>
+            </div>
+          )
         )}
 
         {/* Active Verification Result Card */}
@@ -333,6 +356,22 @@ export default function PublicVerify() {
                           ? 'Legacy Ledger Asset'
                           : activeResult.status}
                       </span>
+
+                      {activeResult.trustScore !== null && activeResult.trustScore !== undefined && (
+                        <span
+                          className={`badge ${
+                            activeResult.trustScore >= 85
+                              ? 'badge-success'
+                              : activeResult.trustScore >= 65
+                              ? 'badge-warning'
+                              : 'badge-danger'
+                          }`}
+                          style={{ fontSize: '0.85rem', padding: '4px 10px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                        >
+                          <ShieldCheck size={14} />
+                          <span>Trust Index: {activeResult.trustScore}/100 ({activeResult.riskLabel || activeResult.riskCategory})</span>
+                        </span>
+                      )}
                     </div>
                     <p style={{ margin: '4px 0 0', color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
                       {activeResult.message}
@@ -340,7 +379,15 @@ export default function PublicVerify() {
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: '8px' }}>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => navigate(`/track?id=${activeResult.productId}`)}
+                  >
+                    <span>Full Journey &amp; Trust Center</span>
+                    <ArrowRight size={13} style={{ marginLeft: '4px' }} />
+                  </button>
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"

@@ -15,35 +15,9 @@
 const fabricService = require('../services/fabricService');
 const cryptoService = require('../services/cryptoService');
 const trackingService = require('../services/trackingService');
+const anomalyService = require('../services/anomalyService');
 
-/**
- * Convert Fabric protobuf timestamp to standard ISO and formatted string.
- */
-function formatFabricTimestamp(ts) {
-    if (!ts) {
-        const now = new Date();
-        return { iso: now.toISOString(), formatted: now.toLocaleString() };
-    }
-
-    let sec = 0;
-    if (typeof ts.seconds === 'object' && ts.seconds !== null) {
-        sec = Number(ts.seconds.low !== undefined ? ts.seconds.low : (ts.seconds || 0));
-    } else {
-        sec = Number(ts.seconds || 0);
-    }
-
-    const nanos = Number(ts.nanos || 0);
-    const ms = (sec * 1000) + Math.floor(nanos / 1000000);
-    const d = new Date(isNaN(ms) || ms <= 0 ? Date.now() : ms);
-
-    return {
-        iso: d.toISOString(),
-        formatted: d.toLocaleString('en-US', {
-            dateStyle: 'medium',
-            timeStyle: 'medium',
-        }),
-    };
-}
+// Note: Protobuf timestamp conversion is centralized in trackingService.formatFabricTimestamp
 
 /**
  * Public Product Cryptographic Verification
@@ -92,6 +66,37 @@ async function verifyProductPublic(req, res, next) {
         // Execute cryptographic authenticity check using server-side keys
         const verification = cryptoService.verifyProductAuthenticity(product);
 
+        // Retrieve transaction history to compute trust score if available
+        let historyRecords = [];
+        try {
+            const rawHistory = await fabricService.evaluateTransaction('getProductHistory', cleanId);
+            historyRecords = Array.isArray(rawHistory) ? rawHistory : (typeof rawHistory === 'string' ? JSON.parse(rawHistory) : []);
+        } catch {
+            historyRecords = [];
+        }
+
+        const events = historyRecords.map((r, idx) => ({
+            sequence: idx + 1,
+            status: r.value?.status || 'REGISTERED',
+            timestamp: trackingService.formatFabricTimestamp(r.timestamp).iso,
+            transactionId: r.txId,
+            participantName: r.value?.currentOwner || r.value?.manufacturer,
+            mspId: r.value?.currentOwner === 'ManufacturerOrg' ? 'Org1MSP' : 'Org2MSP',
+        }));
+
+        if (events.length === 0) {
+            events.push({
+                sequence: 1,
+                status: product.status || 'REGISTERED',
+                timestamp: product.createdAt || new Date().toISOString(),
+                transactionId: 'FABRIC-GENESIS-TX',
+                participantName: product.manufacturer || 'ManufacturerOrg',
+                mspId: 'Org1MSP',
+            });
+        }
+
+        const trustAnalysis = anomalyService.evaluateProductJourney(product, events, verification);
+
         // Construct consumer-safe public response (sanitized)
         const sanitized = {
             status: verification.status,
@@ -114,6 +119,13 @@ async function verifyProductPublic(req, res, next) {
             productHash: verification.productHash || verification.storedHash || product.productHash || null,
             signerMsp: verification.authentic ? 'Org1MSP' : null,
             message: verification.message,
+            trustScore: trustAnalysis.trustScore,
+            riskCategory: trustAnalysis.riskCategory,
+            riskLabel: trustAnalysis.riskLabel,
+            trustBreakdown: trustAnalysis.breakdown,
+            anomaliesCount: trustAnalysis.anomalies.length,
+            anomalies: trustAnalysis.anomalies,
+            disclaimer: trustAnalysis.disclaimer,
             verifiedAt: new Date().toISOString(),
         };
 
@@ -192,7 +204,7 @@ async function getProductHistoryPublic(req, res, next) {
 
         // Format history entries in chronological order with transitions
         const formattedHistory = historyRecords.map((record, index) => {
-            const tsInfo = formatFabricTimestamp(record.timestamp);
+            const tsInfo = trackingService.formatFabricTimestamp(record.timestamp);
             let val = record.value;
             if (typeof val === 'string') {
                 try {

@@ -7,7 +7,13 @@
 
 const jwt = require('jsonwebtoken');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'supplychain-provenance-jwt-secret-key-2026';
+function getJwtSecret() {
+    const secret = process.env.JWT_SECRET;
+    if (!secret || typeof secret !== 'string' || secret.trim() === '') {
+        throw new Error('[Security Configuration Error] Mandatory environment variable JWT_SECRET is missing or empty. Please define JWT_SECRET in your environment or .env file.');
+    }
+    return secret.trim();
+}
 
 /**
  * Middleware: Verifies JWT token from Authorization header.
@@ -23,7 +29,18 @@ function authenticateToken(req, res, next) {
         });
     }
 
-    jwt.verify(token, JWT_SECRET, (err, user) => {
+    let secret;
+    try {
+        secret = getJwtSecret();
+    } catch (configErr) {
+        console.error(configErr.message);
+        return res.status(500).json({
+            success: false,
+            error: 'Server authentication configuration error. Please contact administrator.',
+        });
+    }
+
+    jwt.verify(token, secret, (err, user) => {
         if (err) {
             return res.status(403).json({
                 success: false,
@@ -66,5 +83,8 @@ function authorizeRoles(...allowedRoles) {
 module.exports = {
     authenticateToken,
     authorizeRoles,
-    JWT_SECRET,
+    getJwtSecret,
+    get JWT_SECRET() {
+        return getJwtSecret();
+    },
 };

@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { ShieldCheck, Lock, Mail, ArrowRight, AlertCircle, Eye, EyeOff, ArrowLeft } from 'lucide-react';
+import { ShieldCheck, Lock, Mail, ArrowRight, AlertCircle, Eye, EyeOff, ArrowLeft, CheckCircle2 } from 'lucide-react';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -13,6 +13,17 @@ export default function Login() {
   const { login, getRoleDashboard } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+
+  const searchParams = new URLSearchParams(location.search);
+  const isRegistered = searchParams.get('registered') === 'true';
+  const registeredEmail = searchParams.get('email') || '';
+  const isExpired = searchParams.get('expired') === 'true';
+
+  useEffect(() => {
+    if (isRegistered && registeredEmail && !email) {
+      setEmail(registeredEmail);
+    }
+  }, [isRegistered, registeredEmail]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -60,6 +71,24 @@ export default function Login() {
             Enterprise Supply-Chain Provenance Console
           </p>
         </div>
+
+        {isRegistered && (
+          <div className="alert alert-success" style={{ marginBottom: '16px' }}>
+            <CheckCircle2 size={16} color="var(--success)" />
+            <div className="alert-content" style={{ fontSize: '0.86rem' }}>
+              Account created successfully! Please enter your password to sign in.
+            </div>
+          </div>
+        )}
+
+        {isExpired && !isRegistered && (
+          <div className="alert alert-warning" style={{ marginBottom: '16px' }}>
+            <AlertCircle size={16} color="var(--warning)" />
+            <div className="alert-content" style={{ fontSize: '0.86rem' }}>
+              Your session has expired. Please sign in again.
+            </div>
+          </div>
+        )}
 
         {error && (
           <div className="alert alert-error" style={{ marginBottom: '16px' }}>

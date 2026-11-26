@@ -80,7 +80,15 @@ export default function ProductTracking() {
       }
     } catch (err) {
       console.warn('[ProductTracking] Fetch error:', err.message);
-      setError(err.message || `Unable to query ledger tracking for "${cleanId}".`);
+      if (err.status === 429) {
+        setError({
+          status: 429,
+          message: err.message,
+          retryAfter: err.retryAfter,
+        });
+      } else {
+        setError(err.message || `Unable to query ledger tracking for "${cleanId}".`);
+      }
     } finally {
       setLoading(false);
     }
@@ -299,18 +307,33 @@ export default function ProductTracking() {
         {/* Loading Spinner */}
         {loading && <LoadingSpinner message="Querying Live Custody State &amp; Provenance from Fabric..." />}
 
-        {/* Error Notice */}
+        {/* Error / Rate Limit Notice */}
         {error && !loading && (
-          <div className="alert alert-error" style={{ marginBottom: '24px' }}>
-            <AlertCircle size={20} style={{ flexShrink: 0 }} />
-            <div className="alert-content">
-              <strong>Tracking Query Error</strong>
-              <p>{error}</p>
-              <span style={{ fontSize: '0.8rem', opacity: 0.9, marginTop: '4px', display: 'block' }}>
-                Please verify that the Product ID is spelled correctly and registered on the Hyperledger Fabric channel.
-              </span>
+          typeof error === 'object' && error.status === 429 ? (
+            <div className="alert alert-warning" style={{ marginBottom: '24px', borderLeft: '4px solid #f59e0b' }}>
+              <Clock size={20} style={{ flexShrink: 0, color: '#f59e0b' }} />
+              <div className="alert-content">
+                <strong>Tracking Query Rate Limit Exceeded</strong>
+                <p>{error.message}</p>
+                {error.retryAfter ? (
+                  <span style={{ fontSize: '0.8rem', opacity: 0.9, marginTop: '4px', display: 'block' }}>
+                    Cooldown active: please retry in approximately {Math.ceil(error.retryAfter / 60) > 1 ? `${Math.ceil(error.retryAfter / 60)} minutes` : `${error.retryAfter} seconds`}.
+                  </span>
+                ) : null}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="alert alert-error" style={{ marginBottom: '24px' }}>
+              <AlertCircle size={20} style={{ flexShrink: 0 }} />
+              <div className="alert-content">
+                <strong>Tracking Query Error</strong>
+                <p>{typeof error === 'object' ? error.message : error}</p>
+                <span style={{ fontSize: '0.8rem', opacity: 0.9, marginTop: '4px', display: 'block' }}>
+                  Please verify that the Product ID is spelled correctly and registered on the Hyperledger Fabric channel.
+                </span>
+              </div>
+            </div>
+          )
         )}
 
         {/* Tracking Results View */}
@@ -580,6 +603,294 @@ export default function ProductTracking() {
                 </div>
               </div>
             </div>
+
+            {/* 3.5 Explainable Trust Center & Anomaly Inspector */}
+            {trackingData.trustAnalysis && (
+              <div
+                className="card modern-card"
+                style={{
+                  padding: '24px',
+                  borderLeft: `5px solid ${
+                    trackingData.trustAnalysis.riskCategory === 'LOW_RISK' ? 'var(--success)' :
+                    trackingData.trustAnalysis.riskCategory === 'MODERATE_RISK' ? '#d97706' :
+                    trackingData.trustAnalysis.riskCategory === 'ELEVATED_RISK' ? '#ea580c' :
+                    trackingData.trustAnalysis.riskCategory === 'CRITICAL_RISK' ? 'var(--danger)' : 'var(--text-muted)'
+                  }`,
+                }}
+              >
+                {/* Header with Title and Trust Score Gauge */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px', marginBottom: '20px' }}>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                      <span className="badge badge-primary" style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                        Autonomous Audit Engine
+                      </span>
+                      <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        On-Chain Journey Verification
+                      </span>
+                    </div>
+                    <h4 style={{ margin: '0 0 4px', fontSize: '1.25rem', fontWeight: 800 }}>
+                      Explainable Trust Center &amp; Anomaly Inspector
+                    </h4>
+                    <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)', maxWidth: '600px' }}>
+                      {trackingData.trustAnalysis.summary}
+                    </p>
+                  </div>
+
+                  {/* Trust Score Badge / Meter */}
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '14px',
+                    padding: '12px 18px',
+                    borderRadius: '12px',
+                    background: trackingData.trustAnalysis.riskCategory === 'LOW_RISK' ? 'rgba(16, 185, 129, 0.08)' :
+                                trackingData.trustAnalysis.riskCategory === 'MODERATE_RISK' ? 'rgba(245, 158, 11, 0.08)' :
+                                trackingData.trustAnalysis.riskCategory === 'ELEVATED_RISK' ? 'rgba(234, 88, 12, 0.08)' :
+                                trackingData.trustAnalysis.riskCategory === 'CRITICAL_RISK' ? 'rgba(239, 68, 68, 0.08)' : 'rgba(100, 116, 139, 0.08)',
+                    border: '1px solid var(--border-color)',
+                  }}>
+                    <div style={{ textAlign: 'right' }}>
+                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, display: 'block' }}>
+                        Calculated Trust Index
+                      </span>
+                      <span style={{
+                        fontSize: '1.6rem',
+                        fontWeight: 900,
+                        color: trackingData.trustAnalysis.riskCategory === 'LOW_RISK' ? 'var(--success)' :
+                               trackingData.trustAnalysis.riskCategory === 'MODERATE_RISK' ? '#d97706' :
+                               trackingData.trustAnalysis.riskCategory === 'ELEVATED_RISK' ? '#ea580c' :
+                               trackingData.trustAnalysis.riskCategory === 'CRITICAL_RISK' ? 'var(--danger)' : 'var(--text-muted)',
+                        lineHeight: 1,
+                      }}>
+                        {trackingData.trustAnalysis.trustScore !== null ? `${trackingData.trustAnalysis.trustScore}` : 'N/A'}
+                        <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-muted)' }}>/100</span>
+                      </span>
+                    </div>
+
+                    <div style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      padding: '6px 12px',
+                      borderRadius: '8px',
+                      fontSize: '0.8rem',
+                      fontWeight: 700,
+                      background: trackingData.trustAnalysis.riskCategory === 'LOW_RISK' ? 'rgba(16, 185, 129, 0.15)' :
+                                  trackingData.trustAnalysis.riskCategory === 'MODERATE_RISK' ? 'rgba(245, 158, 11, 0.15)' :
+                                  trackingData.trustAnalysis.riskCategory === 'ELEVATED_RISK' ? 'rgba(234, 88, 12, 0.15)' :
+                                  trackingData.trustAnalysis.riskCategory === 'CRITICAL_RISK' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(100, 116, 139, 0.15)',
+                      color: trackingData.trustAnalysis.riskCategory === 'LOW_RISK' ? 'var(--success)' :
+                             trackingData.trustAnalysis.riskCategory === 'MODERATE_RISK' ? '#d97706' :
+                             trackingData.trustAnalysis.riskCategory === 'ELEVATED_RISK' ? '#ea580c' :
+                             trackingData.trustAnalysis.riskCategory === 'CRITICAL_RISK' ? 'var(--danger)' : 'var(--text-muted)',
+                    }}>
+                      {trackingData.trustAnalysis.riskLabel || trackingData.trustAnalysis.riskCategory}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4-Factor Explainability Breakdown Grid */}
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+                  gap: '12px',
+                  marginBottom: '20px',
+                }}>
+                  {/* Crypto Factor */}
+                  <div style={{ padding: '14px', borderRadius: '8px', background: 'var(--bg-page)', border: '1px solid var(--border-color)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                      <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)' }}>Cryptographic Proofs</span>
+                      <strong style={{ fontSize: '0.85rem', color: trackingData.trustAnalysis.breakdown.crypto.status === 'PASS' ? 'var(--success)' : 'var(--danger)' }}>
+                        {trackingData.trustAnalysis.breakdown.crypto.score}/{trackingData.trustAnalysis.breakdown.crypto.max}
+                      </strong>
+                    </div>
+                    <div style={{ height: '6px', borderRadius: '3px', background: 'var(--border-color)', overflow: 'hidden' }}>
+                      <div style={{
+                        height: '100%',
+                        width: `${(trackingData.trustAnalysis.breakdown.crypto.score / trackingData.trustAnalysis.breakdown.crypto.max) * 100}%`,
+                        background: trackingData.trustAnalysis.breakdown.crypto.status === 'PASS' ? 'var(--success)' : 'var(--danger)',
+                        borderRadius: '3px',
+                      }} />
+                    </div>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>
+                      SHA-256 Hash &amp; ECDSA Signature
+                    </span>
+                  </div>
+
+                  {/* Sequence Factor */}
+                  <div style={{ padding: '14px', borderRadius: '8px', background: 'var(--bg-page)', border: '1px solid var(--border-color)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                      <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)' }}>Sequence Compliance</span>
+                      <strong style={{ fontSize: '0.85rem', color: trackingData.trustAnalysis.breakdown.sequence.status === 'PASS' ? 'var(--success)' : (trackingData.trustAnalysis.breakdown.sequence.score > 0 ? '#d97706' : 'var(--danger)') }}>
+                        {trackingData.trustAnalysis.breakdown.sequence.score}/{trackingData.trustAnalysis.breakdown.sequence.max}
+                      </strong>
+                    </div>
+                    <div style={{ height: '6px', borderRadius: '3px', background: 'var(--border-color)', overflow: 'hidden' }}>
+                      <div style={{
+                        height: '100%',
+                        width: `${(trackingData.trustAnalysis.breakdown.sequence.score / trackingData.trustAnalysis.breakdown.sequence.max) * 100}%`,
+                        background: trackingData.trustAnalysis.breakdown.sequence.status === 'PASS' ? 'var(--success)' : (trackingData.trustAnalysis.breakdown.sequence.score > 0 ? '#d97706' : 'var(--danger)'),
+                        borderRadius: '3px',
+                      }} />
+                    </div>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>
+                      Progression without skipped hops
+                    </span>
+                  </div>
+
+                  {/* Temporal Factor */}
+                  <div style={{ padding: '14px', borderRadius: '8px', background: 'var(--bg-page)', border: '1px solid var(--border-color)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                      <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)' }}>Temporal &amp; Dwell Normalcy</span>
+                      <strong style={{ fontSize: '0.85rem', color: trackingData.trustAnalysis.breakdown.temporal.status === 'PASS' ? 'var(--success)' : (trackingData.trustAnalysis.breakdown.temporal.score > 0 ? '#d97706' : 'var(--danger)') }}>
+                        {trackingData.trustAnalysis.breakdown.temporal.score}/{trackingData.trustAnalysis.breakdown.temporal.max}
+                      </strong>
+                    </div>
+                    <div style={{ height: '6px', borderRadius: '3px', background: 'var(--border-color)', overflow: 'hidden' }}>
+                      <div style={{
+                        height: '100%',
+                        width: `${(trackingData.trustAnalysis.breakdown.temporal.score / trackingData.trustAnalysis.breakdown.temporal.max) * 100}%`,
+                        background: trackingData.trustAnalysis.breakdown.temporal.status === 'PASS' ? 'var(--success)' : (trackingData.trustAnalysis.breakdown.temporal.score > 0 ? '#d97706' : 'var(--danger)'),
+                        borderRadius: '3px',
+                      }} />
+                    </div>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>
+                      Dwell bounds &amp; timestamp order
+                    </span>
+                  </div>
+
+                  {/* Identity Factor */}
+                  <div style={{ padding: '14px', borderRadius: '8px', background: 'var(--bg-page)', border: '1px solid var(--border-color)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                      <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)' }}>Authority &amp; MSP</span>
+                      <strong style={{ fontSize: '0.85rem', color: trackingData.trustAnalysis.breakdown.identity.status === 'PASS' ? 'var(--success)' : 'var(--danger)' }}>
+                        {trackingData.trustAnalysis.breakdown.identity.score}/{trackingData.trustAnalysis.breakdown.identity.max}
+                      </strong>
+                    </div>
+                    <div style={{ height: '6px', borderRadius: '3px', background: 'var(--border-color)', overflow: 'hidden' }}>
+                      <div style={{
+                        height: '100%',
+                        width: `${(trackingData.trustAnalysis.breakdown.identity.score / trackingData.trustAnalysis.breakdown.identity.max) * 100}%`,
+                        background: trackingData.trustAnalysis.breakdown.identity.status === 'PASS' ? 'var(--success)' : 'var(--danger)',
+                        borderRadius: '3px',
+                      }} />
+                    </div>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>
+                      Authorized Org1MSP &amp; Org2MSP
+                    </span>
+                  </div>
+                </div>
+
+                {/* Anomaly Alerts Section */}
+                <div style={{ marginBottom: '16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+                    <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                      Algorithmic Journey Anomaly Audit:
+                    </span>
+                    <span className={`badge ${trackingData.trustAnalysis.anomalies.length === 0 ? 'badge-success' : 'badge-default'}`} style={{ fontSize: '0.72rem' }}>
+                      {trackingData.trustAnalysis.anomalies.length === 0 ? '0 Anomaly Warnings' : `${trackingData.trustAnalysis.anomalies.length} Flagged Item(s)`}
+                    </span>
+                  </div>
+
+                  {trackingData.trustAnalysis.anomalies.length === 0 ? (
+                    <div style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      padding: '12px 16px',
+                      borderRadius: '8px',
+                      background: 'rgba(16, 185, 129, 0.06)',
+                      border: '1px solid rgba(16, 185, 129, 0.2)',
+                    }}>
+                      <CheckCircle2 size={18} color="var(--success)" style={{ flexShrink: 0 }} />
+                      <span style={{ fontSize: '0.82rem', color: 'var(--text-primary)' }}>
+                        <strong>Normal Supply Chain Journey:</strong> No sequence jumps, dwell-time anomalies, rapid handoffs, or timestamp inconsistencies detected across recorded on-chain transitions.
+                      </span>
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                      {trackingData.trustAnalysis.anomalies.map((anomaly, aIdx) => (
+                        <div
+                          key={anomaly.code + aIdx}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'flex-start',
+                            gap: '12px',
+                            padding: '12px 16px',
+                            borderRadius: '8px',
+                            background: anomaly.severity === 'CRITICAL' ? 'rgba(239, 68, 68, 0.08)' :
+                                        anomaly.severity === 'HIGH' ? 'rgba(234, 88, 12, 0.08)' :
+                                        anomaly.severity === 'MEDIUM' ? 'rgba(245, 158, 11, 0.08)' : 'rgba(37, 99, 235, 0.06)',
+                            border: `1px solid ${
+                              anomaly.severity === 'CRITICAL' ? 'rgba(239, 68, 68, 0.25)' :
+                              anomaly.severity === 'HIGH' ? 'rgba(234, 88, 12, 0.25)' :
+                              anomaly.severity === 'MEDIUM' ? 'rgba(245, 158, 11, 0.25)' : 'rgba(37, 99, 235, 0.2)'
+                            }`,
+                          }}
+                        >
+                          <AlertCircle
+                            size={18}
+                            color={
+                              anomaly.severity === 'CRITICAL' ? 'var(--danger)' :
+                              anomaly.severity === 'HIGH' ? '#ea580c' :
+                              anomaly.severity === 'MEDIUM' ? '#d97706' : 'var(--primary)'
+                            }
+                            style={{ flexShrink: 0, marginTop: '2px' }}
+                          />
+                          <div style={{ flex: 1 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '2px' }}>
+                              <strong style={{ fontSize: '0.85rem' }}>{anomaly.title}</strong>
+                              <span style={{
+                                fontSize: '0.68rem',
+                                padding: '2px 6px',
+                                borderRadius: '4px',
+                                fontWeight: 700,
+                                background: anomaly.severity === 'CRITICAL' ? 'var(--danger)' :
+                                            anomaly.severity === 'HIGH' ? '#ea580c' :
+                                            anomaly.severity === 'MEDIUM' ? '#d97706' : 'var(--primary)',
+                                color: '#ffffff',
+                              }}>
+                                {anomaly.severity}
+                              </span>
+                              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                                Category: {anomaly.category}
+                              </span>
+                            </div>
+                            <p style={{ margin: '2px 0 6px', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                              {anomaly.description}
+                            </p>
+                            {anomaly.evidence && anomaly.evidence.txId && (
+                              <span style={{ fontSize: '0.72rem', fontFamily: 'monospace', color: 'var(--text-muted)' }}>
+                                Evidence TxID: {anomaly.evidence.txId.substring(0, 18)}...
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Academic & Heuristic Disclaimer */}
+                <div style={{
+                  padding: '10px 14px',
+                  borderRadius: '6px',
+                  background: 'var(--bg-page)',
+                  border: '1px solid var(--border-color)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  fontSize: '0.74rem',
+                  color: 'var(--text-muted)',
+                }}>
+                  <Info size={14} style={{ flexShrink: 0 }} />
+                  <span>
+                    <strong>Audit Notice:</strong> {trackingData.trustAnalysis.disclaimer}
+                  </span>
+                </div>
+              </div>
+            )}
 
             {/* 4. Complete Product Journey Vertical Timeline (Requirement 2 & 3) */}
             <div className="card modern-card" style={{ padding: '24px' }}>

@@ -8,8 +8,9 @@
 const express = require('express');
 const router = express.Router();
 const networkController = require('../controllers/networkController');
+const { authenticateToken } = require('../middleware/auth');
 
 router.get('/status', networkController.getNetworkStatus);
-router.get('/activity', networkController.getNetworkActivity);
+router.get('/activity', authenticateToken, networkController.getNetworkActivity);
 
 module.exports = router;
